@@ -53,8 +53,9 @@ class BaseVirtualController(ABC):
             if hasattr(gamepad, "register_notification"):
                 gamepad.register_notification(self._notif_cb)
                 self._notif_registered = True
+                logger.debug("ViGEm rumble notification registered on %s.", type(self).__name__)
         except Exception as notif_err:
-            logger.debug("ViGEm rumble notification registration notice: %s", notif_err)
+            logger.warning("ViGEm rumble notification registration failed: %s", notif_err)
 
     def _unregister_rumble_notification(self, gamepad) -> None:
         """Detach ViGEmBus force-feedback notification callback cleanly."""

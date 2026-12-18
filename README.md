@@ -23,7 +23,7 @@
 
 No Python or programming knowledge required.
 
-1. **Download**: Grab the latest `Switch2ProBridge-v2.0.0-Windows-x64.zip` from the [Releases](https://github.com/maxbruk) page.
+1. **Download**: Grab the latest `Switch2ProBridge-v2.0.1-Windows-x64.zip` from the [Releases](https://github.com/maxbruk) page.
 2. **Extract**: Unzip the folder anywhere on your PC and run `Switch2ProBridge.exe`.
 3. **Driver Setup**: If prompted, click "Install Driver" to install the ViGEmBus virtual controller driver (or run `drivers/ViGEmBusSetup_x64.msi` once).
 4. **Connect & Play**: Plug in via USB-C or hold the Sync button for Bluetooth. Launch Steam, Xbox Game Pass, Epic Games, or any emulator - your controller will work right away.
@@ -89,7 +89,7 @@ uv run python build_standalone.py
 ```
 Output files are placed in `dist/`:
 - `dist/Switch2ProBridge.exe`
-- `dist/Switch2ProBridge-v2.0.0-Windows-x64.zip`
+- `dist/Switch2ProBridge-v2.0.1-Windows-x64.zip`
 
 ---
 

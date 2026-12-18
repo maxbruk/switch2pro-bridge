@@ -18,7 +18,14 @@ from constants import (
     SWITCH1_PRO_PID,
     NSO_GAMECUBE_PID,
     USB_STARTUP_COMMANDS,
+    USB_RUMBLE_CONFIG_CMD,
+    USB_RUMBLE_INIT_CMD,
+    USB_RUMBLE_ENABLE_CMD,
+    COMMAND_RESPONSE_UUID,
+    RUMBLE_CONFIG_PAYLOAD,
 )
+import ble_connector
+from report_parser import build_switch2_rumble_packet
 from virtual_xinput import VirtualXboxController
 from virtual_ds4 import VirtualDS4Controller
 from virtual_gamepad import BaseVirtualController
@@ -32,7 +39,10 @@ def test_constants_definitions():
     assert SWITCH2_PRO_PID == 0x2069
     assert SWITCH1_PRO_PID == 0x2009
     assert NSO_GAMECUBE_PID == 0x2073
-    assert len(USB_STARTUP_COMMANDS) == 5
+    assert len(USB_STARTUP_COMMANDS) == 8
+    assert USB_RUMBLE_CONFIG_CMD in USB_STARTUP_COMMANDS
+    assert USB_RUMBLE_INIT_CMD in USB_STARTUP_COMMANDS
+    assert USB_RUMBLE_ENABLE_CMD in USB_STARTUP_COMMANDS
 
 
 def test_manager_defaults():
@@ -727,6 +737,46 @@ class TestManagerRumbleForwarding:
             assert captured_ds4_cb is not None
             captured_ds4_cb(None, None, 220, 40, 0, None)
             usb_rumble.assert_called_with(220, 40, intensity=1.0)
+
+    def test_ble_command_response_uuid_imported(self):
+        assert ble_connector.COMMAND_RESPONSE_UUID == COMMAND_RESPONSE_UUID
+
+    def test_ble_enable_rumble_features_writes_commands(self):
+        import asyncio
+        connector = ble_connector.BleProConnector()
+        written = []
+
+        async def fake_write_cmd(cmd_id, subcmd_id, data=b""):
+            written.append((cmd_id, subcmd_id, data))
+            return b"\x00"
+
+        connector._write_command = fake_write_cmd  # type: ignore
+        asyncio.run(connector._enable_rumble_features())
+
+        assert written == [
+            (0x0A, 0x08, RUMBLE_CONFIG_PAYLOAD),
+            (0x01, 0x0C, b""),
+            (0x01, 0x01, b""),
+        ]
+
+    def test_ble_set_rumble_lock_and_33_byte_stop_frame(self):
+        connector = ble_connector.BleProConnector()
+        connector.is_connected = True
+        connector.client = mock.MagicMock()
+
+        assert hasattr(connector, "_rumble_lock")
+        assert connector.set_rumble(180, 90, intensity=0.5) is True
+        assert connector._rumble_large == 180
+        assert connector._rumble_small == 90
+        assert connector._rumble_intensity == 0.5
+        assert connector._rumble_updated is True
+
+        stop_pkt = build_switch2_rumble_packet(0, 0, seq=1, include_report_id=False)
+        active_pkt = build_switch2_rumble_packet(180, 90, seq=1, include_report_id=False, intensity=0.5)
+        assert len(stop_pkt) == 33
+        assert len(active_pkt) == 33
+        assert stop_pkt[0] == 0x00 and active_pkt[0] == 0x00
+        assert stop_pkt[1:17] != active_pkt[1:17]
 
 
 

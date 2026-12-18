@@ -384,13 +384,15 @@ def build_switch2_rumble_packet(
     low_amp = int(round((lm / 255.0) * RUMBLE_MAX_AMPLITUDE * scale))
     high_amp = int(round((sm / 255.0) * RUMBLE_MAX_AMPLITUDE * scale))
 
+    frame = encode_hd_rumble(RUMBLE_HIGH_FREQ, high_amp, RUMBLE_LOW_FREQ, low_amp)
+    block = bytes([0x50 | (int(seq) & 0x0F)]) + frame * 3
+
     buf = bytearray(64)
     buf[0x00] = OUTPUT_REPORT_ID_PRO2
-    buf[0x01] = 0x50 | (int(seq) & 0x0F)
-    buf[0x02:0x07] = encode_hd_rumble(RUMBLE_HIGH_FREQ, high_amp, RUMBLE_LOW_FREQ, low_amp)
-    buf[0x11:0x17] = buf[0x01:0x07]
+    buf[0x01:0x11] = block
+    buf[0x11:0x21] = block
 
     if include_report_id:
         return bytes(buf)
-    return bytes(buf[0x01:0x17])
+    return bytes([0x00]) + bytes(buf[0x01:0x21])
 

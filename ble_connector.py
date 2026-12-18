@@ -21,7 +21,9 @@ from constants import (
     SW2_SERVICE_UUID,
     INPUT_REPORT_UUID,
     COMMAND_WRITE_UUID,
+    COMMAND_RESPONSE_UUID,
     VIBRATION_WRITE_PRO_UUID,
+    RUMBLE_CONFIG_PAYLOAD,
     COMMAND_PAIR,
     SUBCOMMAND_PAIR_SET_MAC,
     SUBCOMMAND_PAIR_STEP1,
@@ -58,6 +60,7 @@ class BleProConnector:
         self._stop_event = threading.Event()
         self._scanner: Optional[BleakScanner] = None
         self._lock = threading.Lock()
+        self._rumble_lock = threading.Lock()
         self._rumble_seq: int = 0
         self._rumble_large: int = 0
         self._rumble_small: int = 0
@@ -68,11 +71,12 @@ class BleProConnector:
 
     def set_rumble(self, large_motor: int, small_motor: int, intensity: float = 1.0) -> bool:
         """Queue an HD Rumble 2 update for the BLE GATT notification loop."""
-        self._rumble_large = max(0, min(255, int(large_motor)))
-        self._rumble_small = max(0, min(255, int(small_motor)))
-        self._rumble_intensity = max(0.0, min(1.0, float(intensity)))
-        self._rumble_updated = True
-        self._last_rumble_set_time = time.monotonic()
+        with self._rumble_lock:
+            self._rumble_large = max(0, min(255, int(large_motor)))
+            self._rumble_small = max(0, min(255, int(small_motor)))
+            self._rumble_intensity = max(0.0, min(1.0, float(intensity)))
+            self._rumble_updated = True
+            self._last_rumble_set_time = time.monotonic()
         return bool(self.is_connected and self.client is not None)
 
     def start_connection(self):
@@ -256,6 +260,12 @@ class BleProConnector:
             except Exception as e:
                 logger.debug("Enable IMU features notice: %s", e)
 
+            # Configure and enable HD Rumble 2 actuators over BLE
+            try:
+                await self._enable_rumble_features()
+            except Exception as e:
+                logger.warning("Enable BLE rumble features notice: %s", e)
+
             # Subscribe to input report characteristic notifications
             if self.on_status:
                 self.on_status("Subscribing to input reports...")
@@ -273,28 +283,39 @@ class BleProConnector:
             logger.info("BLE input report streaming active.")
 
             # Keep loop alive while connected and stream HD Rumble 2 frames
+            was_rumbling = False
+            write_error_logged = False
             while not self._stop_event.is_set() and self.client.is_connected:
                 now = time.monotonic()
-                if (self._rumble_large > 0 or self._rumble_small > 0) and (now - self._last_rumble_set_time) > 5.0:
-                    self._rumble_large = 0
-                    self._rumble_small = 0
-                    self._rumble_updated = True
+                pkt = None
+                with self._rumble_lock:
+                    if (self._rumble_large > 0 or self._rumble_small > 0) and (now - self._last_rumble_set_time) > 5.0:
+                        self._rumble_large = 0
+                        self._rumble_small = 0
+                        self._rumble_updated = True
 
-                if self._rumble_updated or self._rumble_large > 0 or self._rumble_small > 0:
-                    pkt = build_switch2_rumble_packet(
-                        self._rumble_large,
-                        self._rumble_small,
-                        seq=self._rumble_seq,
-                        include_report_id=False,
-                        intensity=self._rumble_intensity,
-                    )
-                    self._rumble_seq = (self._rumble_seq + 1) & 0x0F
-                    self._rumble_updated = False
-                    self._last_rumble_send_time = now
+                    active = (self._rumble_large > 0 or self._rumble_small > 0)
+                    if active or was_rumbling or self._rumble_updated:
+                        pkt = build_switch2_rumble_packet(
+                            self._rumble_large,
+                            self._rumble_small,
+                            seq=self._rumble_seq,
+                            include_report_id=False,
+                            intensity=self._rumble_intensity,
+                        )
+                        self._rumble_seq = (self._rumble_seq + 1) & 0x0F
+                        self._rumble_updated = False
+                        self._last_rumble_send_time = now
+                        was_rumbling = active
+
+                if pkt is not None:
                     try:
                         await self.client.write_gatt_char(VIBRATION_WRITE_PRO_UUID, pkt, response=False)
+                        write_error_logged = False
                     except Exception as r_err:
-                        logger.debug("BLE rumble GATT write notice: %s", r_err)
+                        if not write_error_logged:
+                            logger.warning("BLE rumble GATT write failed: %s", r_err)
+                            write_error_logged = True
 
                 await asyncio.sleep(RUMBLE_INTERVAL_SEC)
 
@@ -367,6 +388,15 @@ class BleProConnector:
         await asyncio.sleep(0.02)
         await self._write_command(COMMAND_FEATURE, SUBCOMMAND_FEATURE_ENABLE, feature_mask)
         logger.info("Enabled BLE controller 6-axis IMU feature mask.")
+
+    async def _enable_rumble_features(self):
+        """Configure and enable HD Rumble 2 actuators over BLE."""
+        await self._write_command(0x0A, 0x08, RUMBLE_CONFIG_PAYLOAD)
+        await asyncio.sleep(0.02)
+        await self._write_command(0x01, 0x0C, b"")
+        await asyncio.sleep(0.02)
+        await self._write_command(0x01, 0x01, b"")
+        logger.info("Enabled BLE controller HD Rumble 2 features.")
 
     async def _async_disconnect(self):
         """Asynchronously disconnect GATT client."""

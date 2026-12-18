@@ -25,7 +25,7 @@ Most of your effort and token budget should go toward proving correctness, not j
 
 ---
 
-## 4. Project Context: Switch2ProBridge (`v2.0.0`)
+## 4. Project Context: Switch2ProBridge (`v2.0.1`)
 
 ### Overview & Runtime Environment
 * **Purpose:** Windows 10/11 (x64) bridge translating Nintendo Switch 2 Pro Controller (`VID 0x057E`, `PID 0x2069`, plus `0x2009` / `0x2073`) inputs, 6-axis IMU motion, and HD Rumble 2 force-feedback over USB-C and Bluetooth LE into virtual Xbox 360 (`VX360Gamepad`) or motion-enabled DualShock 4 (`VDS4Gamepad`) controllers via ViGEmBus, plus a Cemuhook DSU UDP motion server.

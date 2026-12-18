@@ -116,7 +116,7 @@ def main():
 
     # 3. Create Distribution Package
     print("\n[2/3] Assembling distribution release package...")
-    release_name = "Switch2ProBridge-v2.0.0-Windows-x64"
+    release_name = "Switch2ProBridge-v2.0.1-Windows-x64"
     release_dir = os.path.join(DIST_DIR, release_name)
     os.makedirs(release_dir, exist_ok=True)
 

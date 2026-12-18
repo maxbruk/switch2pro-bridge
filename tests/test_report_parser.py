@@ -673,17 +673,24 @@ def test_encode_hd_rumble_zero_and_full_scale():
 
 
 def test_build_switch2_rumble_packet_usb_ble_and_edge_cases():
-    """Verify USB 64-byte Report 0x02, BLE 22-byte payload, sequence nibble, intensity, and non-finite inputs."""
+    """Verify USB 64-byte Report 0x02, BLE 33-byte payload, 3x sub-frame blocks, sequence nibble, intensity, and non-finite inputs."""
     usb_pkt = build_switch2_rumble_packet(255, 255, seq=5, include_report_id=True, intensity=1.0)
     assert len(usb_pkt) == 64
     assert usb_pkt[0] == OUTPUT_REPORT_ID_PRO2
     assert usb_pkt[1] == 0x55
-    # Right motor block at offset 0x11..0x17 mirrors left motor block at 0x01..0x07
-    assert usb_pkt[0x11:0x17] == usb_pkt[0x01:0x07]
+    expected_frame = encode_hd_rumble(RUMBLE_HIGH_FREQ, RUMBLE_MAX_AMPLITUDE, RUMBLE_LOW_FREQ, RUMBLE_MAX_AMPLITUDE)
+    assert usb_pkt[0x02:0x07] == expected_frame
+    assert usb_pkt[0x07:0x0C] == expected_frame
+    assert usb_pkt[0x0C:0x11] == expected_frame
+    # Right motor block at offset 0x11..0x21 mirrors left motor block at 0x01..0x11
+    assert usb_pkt[0x11:0x21] == usb_pkt[0x01:0x11]
 
     ble_pkt = build_switch2_rumble_packet(255, 255, seq=5, include_report_id=False, intensity=1.0)
-    assert len(ble_pkt) == 22
-    assert ble_pkt == usb_pkt[0x01:0x17]
+    assert len(ble_pkt) == 33
+    assert ble_pkt[0] == 0x00
+    assert ble_pkt[1:33] == usb_pkt[0x01:0x21]
+    assert ble_pkt[1] == 0x55
+    assert ble_pkt[17] == 0x55
 
     half_pkt = build_switch2_rumble_packet(255, 128, seq=0, include_report_id=True, intensity=0.5)
     zero_pkt = build_switch2_rumble_packet(0, 0, seq=0, include_report_id=True, intensity=1.0)
