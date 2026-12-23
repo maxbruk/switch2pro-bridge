@@ -58,6 +58,8 @@ uv run python main.py
 
 Use `uv run python main.py --cli` for headless mode, `uv run pytest -rs` for the full suite and `uv run python build_standalone.py` to package a Windows build into `dist/`. The source setup above leaves driver installation to the user. Some tests depend on Windows and the installed driver.
 
+The app and packager use the checked-in icon. To regenerate the icon files separately, run `uv run --script generate_icon.py`. Only this optional artwork step needs Pillow.
+
 [Windows CI](.github/workflows/protocol.yml) runs the replay, [parser tests](tests/test_report_parser.py), [UDP tests](tests/test_dsu_server.py) and [independent packet decoder](tests/test_dsu_oracle.py) without the driver. The [motion suite](tests/test_e2e_motion.py) follows synthetic reports through the output paths. Real pairing and motor feedback still require hardware.
 
 ## Project notes

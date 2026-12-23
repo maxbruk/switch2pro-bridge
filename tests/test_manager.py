@@ -512,26 +512,35 @@ class TestManagerConcurrencyAndThreadSafety:
             manager.is_connected = True
             manager.virtual_gamepad.connect()
 
-            stop_event = threading.Event()
+            # Race each mode change with a burst, then check the new output before the next change.
+            rounds = 50
+            phase = threading.Barrier(2, timeout=3.0)
+            received = []
+            manager.on_input_update = received.append
             exceptions = []
 
             def producer():
                 st = make_state(a=True, accel_z=1.0)
                 try:
-                    for _ in range(500):
+                    for _ in range(rounds):
+                        phase.wait()
+                        for _ in range(9):
+                            manager._on_controller_state(st)
+                        phase.wait()
                         manager._on_controller_state(st)
-                        time.sleep(0.001)
                 except Exception as e:
                     exceptions.append(e)
+                    phase.abort()
 
             def switcher():
                 try:
-                    for i in range(50):
-                        target = "ds4" if (i % 2 == 0) else "xbox"
-                        manager.set_output_mode(target)
-                        time.sleep(0.005)
+                    for i in range(rounds):
+                        phase.wait()
+                        manager.set_output_mode("ds4" if i % 2 == 0 else "xbox")
+                        phase.wait()
                 except Exception as e:
                     exceptions.append(e)
+                    phase.abort()
 
             t1 = threading.Thread(target=producer, name="SimulatedInputThread")
             t2 = threading.Thread(target=switcher, name="SimulatedGuiThread")
@@ -544,7 +553,10 @@ class TestManagerConcurrencyAndThreadSafety:
             assert len(exceptions) == 0, f"Exceptions occurred during concurrency test: {exceptions}"
             assert not t1.is_alive()
             assert not t2.is_alive()
-            assert manager.output_mode in ("xbox", "ds4")
+            assert manager.output_mode == "xbox"
+            assert len(received) == 500
+            assert mock_ds4.update_ex_count >= rounds // 2
+            assert mock_xbox.pressed_buttons
 
     def test_concurrent_state_dispatch_and_dsu_toggling(self):
         manager = ControllerManager()

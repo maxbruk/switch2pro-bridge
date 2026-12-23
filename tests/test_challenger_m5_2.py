@@ -37,19 +37,9 @@ from gui import (
     load_settings,
     save_settings,
 )
+from tests.test_gui import TK_AVAILABLE
 
-# ============================================================================
-# Tkinter Availability Probe for Headless Verification
-# ============================================================================
-
-try:
-    import tkinter as tk
-    _probe = tk.Tk()
-    _probe.withdraw()
-    _probe.destroy()
-    TK_AVAILABLE = True
-except Exception:
-    TK_AVAILABLE = False
+pytestmark = pytest.mark.usefixtures("collect_tk_objects")
 
 
 # ============================================================================
@@ -149,7 +139,8 @@ class TestDecoupledRenderingAndInputRateStress:
         app = headless_app
         app.is_connected = True
 
-        stop_event = threading.Event()
+        first_frame = threading.Event()
+        first_render = threading.Event()
         producer_errors = []
         frame_count = 2500
         producer_durations = []
@@ -166,18 +157,24 @@ class TestDecoupledRenderingAndInputRateStress:
                     app._on_input_update(st)
                     t1 = time.perf_counter_ns()
                     producer_durations.append(t1 - t0)
+                    if i == 0:
+                        first_frame.set()
+                        if not first_render.wait(timeout=5.0):
+                            raise TimeoutError("Visualizer never consumed the first frame")
             except Exception as e:
                 producer_errors.append(e)
 
         thread = threading.Thread(target=producer_worker, name="HID_250Hz_Producer")
         thread.start()
 
-        # Simultaneously simulate 60 FPS consumer visualizer ticks on main thread
+        # Synchronize the first handoff even when all 2500 updates fit in one GIL interval.
+        assert first_frame.wait(timeout=5.0), "Producer never delivered a frame"
         rendered_ticks = 0
         while thread.is_alive():
             if app._latest_state is not None:
                 app._render_live_inputs_optimized(app._latest_state)
                 rendered_ticks += 1
+                first_render.set()
             time.sleep(0.001)
 
         thread.join(timeout=5.0)

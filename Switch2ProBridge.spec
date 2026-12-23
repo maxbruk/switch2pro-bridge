@@ -18,8 +18,6 @@ hiddenimports = [
     'ctypes.wintypes',
     'vgamepad',
     'customtkinter',
-    'PIL',
-    'PIL._tkinter_finder',
     'hid',
     'yaml',
     'darkdetect',

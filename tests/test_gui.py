@@ -32,6 +32,8 @@ from gui import (
     format_imu_telemetry,
 )
 
+pytestmark = pytest.mark.usefixtures("collect_tk_objects")
+
 
 # ============================================================================
 # Check Tkinter Availability for Headless Execution

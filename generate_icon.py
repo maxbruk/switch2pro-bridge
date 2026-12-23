@@ -1,3 +1,8 @@
+# /// script
+# requires-python = ">=3.11,<3.13"
+# dependencies = ["pillow>=13.0.0"]
+# ///
+
 """Minimalist high-contrast S2PC icon generator.
 
 Outputs crisp, pixel-sharp circular icon using Switch 2 palette:
@@ -63,10 +68,6 @@ def save_multisize_icons(master_img: Image.Image):
     preview = master_img.resize((256, 256), Image.Resampling.LANCZOS)
     preview.save("app_icon.png", format="PNG")
     print("Saved preview: app_icon.png")
-
-    artifacts_dir = r"C:\Users\brukm\.gemini\antigravity\brain\c07e988e-e6ba-4ba6-bd29-053032e54b18"
-    if os.path.exists(artifacts_dir):
-        preview.save(os.path.join(artifacts_dir, "app_icon.png"), format="PNG")
 
     # Save Windows multi-layer .ico
     master_img.save("app_icon.ico", format="ICO", sizes=sizes)

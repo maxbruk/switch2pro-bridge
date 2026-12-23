@@ -37,6 +37,8 @@ from gui import (
 )
 from tests.test_gui import make_dummy_state, TK_AVAILABLE
 
+pytestmark = pytest.mark.usefixtures("collect_tk_objects")
+
 
 # ============================================================================
 # Pytest Fixtures
