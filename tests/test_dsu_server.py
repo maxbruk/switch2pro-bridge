@@ -373,3 +373,20 @@ class TestDsuServerUnit:
         assert len(res) == 24
         assert res[:4] == b"DSUS"
         assert unpack_server_header(res)["crc_valid"] is True
+
+@pytest.mark.parametrize(("version", "length"), [(9999, 4), (1001, 3), (1001, 5)])
+def test_invalid_header_cannot_subscribe_even_with_correct_crc(version, length):
+    packet = bytearray(make_client_packet(0x100002))
+    struct.pack_into("<HH", packet, 4, version, length)
+    struct.pack_into("<I", packet, 8, calculate_dsu_crc32(packet))
+    server = DsuServer(port=0)
+    server._handle_incoming_packet(bytes(packet), ("127.0.0.1", 41000))
+    assert server.active_subscriber_count == 0
+
+
+def test_idle_broadcast_never_waits_for_udp(test_server):
+    with patch("select.select") as poll, patch("dsu_server.time.sleep") as sleep:
+        test_server.update_state(make_dummy_state())
+    poll.assert_not_called()
+    sleep.assert_not_called()
+    assert test_server._packet_counter == 0

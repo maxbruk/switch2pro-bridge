@@ -1,0 +1,26 @@
+name: Controller protocol
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  protocol:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Check locked dependencies
+        run: uv lock --check
+      - name: Replay a USB sample over loopback
+        run: uv run --no-project --python 3.12 python -m examples.motion
+      - name: Verify report parsing and UDP motion without installing drivers
+        run: uv run --no-project --python 3.12 --with pytest==9.2.0 python -m pytest -q tests/test_report_parser.py tests/test_dsu_server.py tests/test_dsu_oracle.py

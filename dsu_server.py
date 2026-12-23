@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import select
 import socket
 import struct
 import threading
@@ -64,7 +63,7 @@ class DsuServer:
         self._thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
 
-        self._sub_lock = threading.Lock()
+        self._sub_lock = threading.Condition()
         self._subscribers: Dict[Tuple[str, int], float] = {}
 
     @property
@@ -82,6 +81,11 @@ class DsuServer:
         self.prune_subscribers()
         with self._sub_lock:
             return len(self._subscribers)
+
+    def wait_for_subscriber(self, timeout: float) -> bool:
+        """Wait for registration before sending a one-shot sample."""
+        with self._sub_lock:
+            return self._sub_lock.wait_for(lambda: bool(self._subscribers), timeout)
 
     def prune_subscribers(self, timeout_sec: float = 5.0) -> None:
         """Prune subscribers inactive for more than timeout_sec."""
@@ -196,10 +200,15 @@ class DsuServer:
                 break
 
             self._handle_incoming_packet(data, addr)
+            self.prune_subscribers()
 
     def _handle_incoming_packet(self, data: bytes, addr: Tuple[str, int]) -> None:
         """Parse incoming DSU packet and dispatch appropriate response."""
         if len(data) < 20 or data[0:4] != DSU_MAGIC_CLIENT:
+            return
+
+        version, length = struct.unpack_from("<HH", data, 4)
+        if version != DSU_PROTOCOL_VERSION or length != len(data) - 16:
             return
 
         client_crc = struct.unpack_from("<I", data, 8)[0]
@@ -266,6 +275,7 @@ class DsuServer:
             # 0x100002: Data subscription request
             with self._sub_lock:
                 self._subscribers[addr] = time.time()
+                self._sub_lock.notify_all()
 
     def update_state(self, state: ControllerState) -> None:
         """Broadcast high-frequency (250 Hz) controller state to active subscribers.
@@ -275,34 +285,18 @@ class DsuServer:
         if not self.is_running:
             return
 
-        if not self._subscribers and self._socket:
-            # Check if an incoming packet is pending in OS socket buffer (GIL race condition avoidance)
-            try:
-                r, _, _ = select.select([self._socket], [], [], 0.005)
-                if r:
-                    for _ in range(10):
-                        if self._subscribers:
-                            break
-                        time.sleep(0.002)
-            except Exception:
-                pass
-
-        # Ultra-fast zero-overhead early return
-        if not self._subscribers:
-            return
-
         with self._sub_lock:
-            endpoints = list(self._subscribers.keys())
-
-        if not endpoints or not self._socket:
-            return
+            if not self._subscribers or not self._socket:
+                return
+            endpoints = list(self._subscribers)
+            self._packet_counter = (self._packet_counter + 1) & 0xFFFFFFFF
+            sequence = self._packet_counter
 
         # 100-byte DSU data packet (16-byte header + 84-byte payload)
         buf = bytearray(100)
         struct.pack_into("<4sHHII", buf, 0, DSU_MAGIC_SERVER, DSU_PROTOCOL_VERSION, 84, 0, self._server_id)
 
         # Message type & Slot metadata at bytes 16..35
-        self._packet_counter = (self._packet_counter + 1) & 0xFFFFFFFF
         battery_pct = getattr(state, "battery_percentage", 100)
         battery_code = BATTERY_FULL if battery_pct > 90 else BATTERY_HIGH
         struct.pack_into(
@@ -311,7 +305,7 @@ class DsuServer:
             MSG_TYPE_DATA,
             0, SLOT_CONNECTED, MODEL_FULL_GYRO, CONN_USB,
             b"\x00" * 6,
-            battery_code, 1, self._packet_counter,
+            battery_code, 1, sequence,
         )
 
         # Digital buttons (bytes 36..39)

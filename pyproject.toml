@@ -5,6 +5,7 @@ description = "One-click Nintendo Switch 2 Pro Controller Bridge for Windows (US
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 dependencies = [
+    "vgamepad==0.1.0; sys_platform == 'win32'",
     "hidapi>=0.14.0",
     "bleak>=0.21.0",
     "customtkinter>=5.2.0",
@@ -23,6 +24,7 @@ pythonpath = ["."]
 
 [dependency-groups]
 dev = [
+    "pytest>=8.0",
     "pyinstaller>=6.22.3",
 ]
 

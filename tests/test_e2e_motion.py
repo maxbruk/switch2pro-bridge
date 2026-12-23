@@ -525,6 +525,7 @@ class TestTier1DSUMotionServer:
             struct.pack_into("<BBBB", sub, 20, 0, 0, 0, 0)  # Slot 0
             struct.pack_into("<I", sub, 8, ref_dsu_crc32(sub))
             sock.sendto(sub, ("127.0.0.1", port))
+            assert server.wait_for_subscriber(timeout=1.0)
 
             # Send state update into server
             test_state = ControllerState(
@@ -565,6 +566,7 @@ class TestTier1DSUMotionServer:
             struct.pack_into("<BBBB", sub, 20, 0, 0, 0, 0)
             struct.pack_into("<I", sub, 8, ref_dsu_crc32(sub))
             sock.sendto(sub, ("127.0.0.1", port))
+            assert server.wait_for_subscriber(timeout=1.0)
 
             # Create state with specific motion
             state = ControllerState(
@@ -1304,6 +1306,7 @@ class TestTier4RealWorldScenarios:
             struct.pack_into("<BBBB", req_sub, 20, 0, 0, 0, 0)
             struct.pack_into("<I", req_sub, 8, ref_dsu_crc32(req_sub))
             client_sock.sendto(req_sub, ("127.0.0.1", port))
+            assert server.wait_for_subscriber(timeout=1.0)
 
             # Step 4: Stream 10 frames of motion (controller tilting)
             for i in range(10):

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 417" width="1200" height="417" role="img" aria-labelledby="title desc">
+  <title id="title">From USB to motion data</title>
+  <desc id="desc">A synthetic 64-byte USB input report becomes a 100-byte packet on the local DSU server. Six motion values occupy the final 24 bytes.</desc>
+  <rect width="1200" height="417" rx="18" fill="#18172c"/>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="24" fill="#f4f7fb">
+    <text x="46" y="50" fill="#bbadff" font-size="19" letter-spacing="3" font-weight="bold">SWITCH 2 PRO BRIDGE  /  MOTION REPLAY</text>
+    <text x="46" y="112" font-size="45" font-weight="bold">From controller input to a motion packet</text>
+    <g font-size="25">
+      <text x="46" y="179" fill="#d5cbff">64-byte USB report</text>
+      <text x="467" y="179">ControllerState</text>
+      <text x="914" y="179" fill="#83e5df">100-byte DSU frame</text>
+    </g>
+    <path d="M298 170H427m-10-9 10 9-10 9M690 170H866m-10-9 10 9-10 9" fill="none" stroke="#918bad" stroke-width="2.5"/>
+    <g font-size="20" fill="#c7c4da" font-family="Consolas, Liberation Mono, monospace">
+      <text x="46" y="237">00</text>
+      <text x="223" y="237">16</text>
+      <text x="445" y="237">36</text>
+      <text x="667" y="237">56</text>
+      <text x="888" y="237">76</text>
+      <text x="1154" y="237" text-anchor="end">100 bytes</text>
+    </g>
+    <g>
+      <rect x="46" y="252" width="172" height="57" rx="5" fill="#c3b4fc"/>
+      <rect x="223" y="252" width="217" height="57" rx="5" fill="#a9bafb"/>
+      <rect x="445" y="252" width="217" height="57" rx="5" fill="#92cbfb"/>
+      <rect x="667" y="252" width="216" height="57" rx="5" fill="#8ed9ef"/>
+      <rect x="888" y="252" width="266" height="57" rx="5" fill="#75e8d6"/>
+    </g>
+    <g text-anchor="middle" font-size="22" fill="#171832" font-weight="bold">
+      <text x="132" y="288">Header</text>
+      <text x="331" y="288">Slot + counter</text>
+      <text x="553" y="288">Controls</text>
+      <text x="775" y="288">Touch + time</text>
+      <text x="1021" y="288">6 motion values</text>
+    </g>
+    <g font-size="23">
+      <text x="46" y="372" fill="#c9c8dc">Synthetic input</text>
+      <text x="336" y="372">Acceleration Z  <tspan fill="#8ee8d3" font-weight="bold">1.00 g</tspan></text>
+      <text x="684" y="372">Gyro X  <tspan fill="#8ee8d3" font-weight="bold">90.0°/s</tspan></text>
+      <text x="1154" y="372" text-anchor="end" fill="#8ee8d3" font-weight="bold">CRC32 OK</text>
+    </g>
+  </g>
+</svg>
